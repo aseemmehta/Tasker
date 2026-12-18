@@ -30,7 +30,7 @@ export function PrivacySettings() {
     <>
       <h2>Privacy</h2>
       <div className="card">
-        <p className="mute" style={{ marginTop: 0 }}>
+        <p className="mute mb0">
           Analytics: <strong>{consent === 'granted' ? 'allowed' : consent === 'denied' ? 'off' : 'not chosen yet'}</strong>.
           Google Analytics only counts page views. No user ID, no link to your Google sign-in, and no task data is sent. Google
           signals and ad personalisation are switched off.

@@ -24,9 +24,9 @@ function NewTask({ onAdd }) {
   return (
     <div className="card row">
       <input placeholder="New task name" value={n} onChange={e => setN(e.target.value)} />
-      <input type="number" min="0" step="any" placeholder="Goal" style={{ width: 80 }} value={g} onChange={e => setG(e.target.value)} />
+      <input type="number" min="0" step="any" placeholder="Goal" className="w80" value={g} onChange={e => setG(e.target.value)} />
       <UnitSelect value={u} onChange={setU} />
-      <input placeholder="Description (optional)" style={{ flex: '1 1 180px' }} value={desc} onChange={e => setDesc(e.target.value)} />
+      <input placeholder="Description (optional)" className="flex-180" value={desc} onChange={e => setDesc(e.target.value)} />
       <button className="p" onClick={submit}>Add task</button>
     </div>
   );
@@ -43,7 +43,7 @@ function NewDash({ onAdd }) {
   return (
     <div className="card row">
       <input placeholder="New dashboard name" value={n} onChange={e => setN(e.target.value)} />
-      <input placeholder="Description (optional)" style={{ flex: '1 1 180px' }} value={desc} onChange={e => setDesc(e.target.value)} />
+      <input placeholder="Description (optional)" className="flex-180" value={desc} onChange={e => setDesc(e.target.value)} />
       <button className="p" onClick={submit}>Add dashboard</button>
     </div>
   );
@@ -58,9 +58,9 @@ export function Settings({ D, cid, driveOn, backendName, fsOk, C, A }) {
       {active.map(t => (
         <div className="card row" key={t.id}>
           <CommitInput value={t.name} onCommit={v => C.tname(t.id, v)} aria-label="Task name" />
-          <CommitInput type="number" min="0" step="any" value={t.gv || 0} style={{ width: 80 }} aria-label="Goal amount" onCommit={v => C.tgoal(t.id, v)} />
+          <CommitInput type="number" min="0" step="any" value={t.gv || 0} className="w80" aria-label="Goal amount" onCommit={v => C.tgoal(t.id, v)} />
           <UnitSelect value={t.gu} onChange={v => C.tunit(t.id, v)} />
-          <CommitInput value={t.desc || ''} placeholder="Description" style={{ flex: '1 1 200px' }} onCommit={v => C.tdesc(t.id, v)} />
+          <CommitInput value={t.desc || ''} placeholder="Description" className="flex-200" onCommit={v => C.tdesc(t.id, v)} />
           <button className="g sp" onClick={() => A.archive(t.id)}>Archive</button>
           <button className="g" onClick={() => A.deltask(t.id)}>Delete</button>
         </div>
@@ -86,10 +86,10 @@ export function Settings({ D, cid, driveOn, backendName, fsOk, C, A }) {
         <div className="card" key={d.id}>
           <div className="row">
             <CommitInput value={d.name} onCommit={v => C.dname(d.id, v)} aria-label="Dashboard name" />
-            <CommitInput value={d.desc || ''} placeholder="Description" style={{ flex: '1 1 200px' }} onCommit={v => C.ddesc(d.id, v)} />
+            <CommitInput value={d.desc || ''} placeholder="Description" className="flex-200" onCommit={v => C.ddesc(d.id, v)} />
             <button className="g sp" onClick={() => A.deldash(d.id)}>Delete</button>
           </div>
-          <div style={{ marginTop: 8 }}>
+          <div className="mt8">
             {active.length ? (
               active.map(t => (
                 <label className="chk" key={t.id}>
@@ -107,16 +107,16 @@ export function Settings({ D, cid, driveOn, backendName, fsOk, C, A }) {
 
       <h2>Data</h2>
       <div className="card">
-        <div className="row" style={{ marginBottom: 10 }}>
+        <div className="row mb10">
           <CommitInput
             value={cid}
             placeholder="Google OAuth client ID (ends in .apps.googleusercontent.com)"
-            style={{ flex: '1 1 280px' }}
+            className="flex-280"
             aria-label="Google client ID"
             onCommit={v => C.cid(v)}
           />
         </div>
-        <p className="mute" style={{ marginTop: 0 }}>
+        <p className="mute mb0">
           {backendName ? (
             <>
               Source of truth: <strong>{backendName}</strong>. Every change is written to this file, and changes made in
