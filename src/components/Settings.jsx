@@ -117,24 +117,11 @@ export function Settings({ D, cid, driveOn, backendName, fsOk, C, A }) {
           />
         </div>
         <p className="mute mb0">
-          {backendName ? (
-            <>
-              Source of truth: <strong>{backendName}</strong>. Every change is written to this file, and changes made in
-              another browser appear here within a few seconds.
-            </>
-          ) : (
-            'No data file linked. Connect Google Drive (works in every browser)' + (fsOk ? ', or link a local JSON file.' : '.')
-          )}
+          Source of truth: <strong>{backendName || 'Google Drive'}</strong>. Every change is written to this file, and
+          changes made in another browser appear here within a few seconds. Export/Import below are for one-off backups.
         </p>
         <div className="row">
-          <button className="p" onClick={() => A.gdconnect()}>{driveOn ? 'Reconnect Google Drive' : 'Connect Google Drive'}</button>
-          {fsOk && (
-            <>
-              <button className="p" onClick={() => A.mkfile()}>Create new data file</button>
-              <button onClick={() => A.openfile()}>Use existing data file</button>
-            </>
-          )}
-          {backendName && <button className="g" onClick={() => A.unlink()}>Unlink</button>}
+          {backendName && <button className="g" onClick={() => A.unlink()}>Sign out</button>}
           <button onClick={() => A.export()}>Export JSON</button>
           <label className="mute">
             Import: <input type="file" accept=".json,application/json" onChange={e => C.import(e.target)} />

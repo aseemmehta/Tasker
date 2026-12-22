@@ -54,7 +54,7 @@ function load() {
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
     page_location: cleanUrl(),
-    page_title: 'Session Ledger',
+    page_title: 'Tasker',
     page_referrer: '',
   });
   const s = document.createElement('script');

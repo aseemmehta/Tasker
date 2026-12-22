@@ -1,4 +1,4 @@
-# Tasker (Session Ledger)
+# Tasker
 
 A small time tracker for repeatable tasks: start/stop sessions, fix times, set daily or weekly goals, and see totals,
 streaks and charts. Data lives in your browser, a local JSON file (Chrome/Edge), or Google Drive.
@@ -27,7 +27,7 @@ docker compose --profile prod up --build  # production build served by nginx: ht
 ```
 
 For Google Drive sign-in while testing, add `http://localhost:5273` (and `http://localhost:8180`) to the OAuth
-client's **Authorized JavaScript origins**.
+client's **Authorized JavaScript origins**
 
 ## Deploy (GitHub Pages)
 

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   bucketKey, buckets, clk, dk, dur, goalInfo, goalStat, hm, loc, running, streak, tm, todayMs,
 } from '../lib/data.js';
+
+const PAGE_SIZE = 5;
 
 /* Re-render the calling component every `ms` (live clock and goal bar). */
 function useTick(ms = 1000) {
@@ -59,14 +61,22 @@ function EditSession({ x, onSave, onCancel }) {
 function TaskCard({ t, open, edit, A }) {
   const run = running(t);
   const gi = goalInfo(t);
+  const [date, setDate] = useState('');
+  const [page, setPage] = useState(0);
+  const filtered = useMemo(
+    () => [...t.s].sort((a, b) => b.s - a.s).filter(x => !date || dk(x.s) === date),
+    [t.s, date]
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
   const rows = [];
   if (open) {
     let last = '';
-    [...t.s].sort((a, b) => b.s - a.s).slice(0, 40).forEach(x => {
+    filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE).forEach(x => {
       const k = dk(x.s);
       if (k !== last) {
         last = k;
-        const tot = t.s.filter(y => dk(y.s) === k).reduce((a, y) => a + dur(y), 0);
+        const tot = filtered.filter(y => dk(y.s) === k).reduce((a, y) => a + dur(y), 0);
         rows.push(
           <div className="day" key={'d' + k}>
             {new Date(x.s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}{' '}
@@ -107,7 +117,25 @@ function TaskCard({ t, open, edit, A }) {
       {open && (
         <>
           <AddSession onAdd={(s, n, reset) => A.addses(t.id, s, n, reset)} />
+          <div className="row mt10">
+            <label className="mute">Filter by date</label>
+            <input
+              type="date"
+              value={date}
+              onChange={e => { setDate(e.target.value); setPage(0); }}
+              aria-label="Filter sessions by date"
+            />
+            {date && <button className="g" onClick={() => { setDate(''); setPage(0); }}>Clear</button>}
+            <span className="sp mute">{filtered.length} session{filtered.length === 1 ? '' : 's'}</span>
+          </div>
           {rows}
+          {filtered.length > PAGE_SIZE && (
+            <div className="row mt10">
+              <button disabled={current === 0} onClick={() => setPage(current - 1)} aria-label="Previous page">‹ Previous</button>
+              <span className="mute">Page {current + 1} of {pages}</span>
+              <button disabled={current >= pages - 1} onClick={() => setPage(current + 1)} aria-label="Next page">Next ›</button>
+            </div>
+          )}
         </>
       )}
     </article>
