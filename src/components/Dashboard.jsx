@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   bucketKey, buckets, clk, dk, dur, goalInfo, goalStat, hm, loc, running, streak, tm, todayMs,
 } from '../lib/data.js';
+
+const PAGE_SIZE = 5;
 
 /* Re-render the calling component every `ms` (live clock and goal bar). */
 function useTick(ms = 1000) {
@@ -22,8 +24,10 @@ function GoalBar({ t }) {
   const gi = goalInfo(t);
   const g = gi ? Math.min(100, (gi.done / gi.ms) * 100) : 0;
   return (
-    <div className="bar">
-      <i className={g >= 100 ? 'done' : ''} style={{ width: g + '%' }} />
+    <div className="bar" role="img" aria-label={gi ? `Goal progress ${Math.round(g)}%` : 'No goal'}>
+      <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+        <rect className={g >= 100 ? 'done' : ''} x="0" y="0" width={g} height="6" rx="3" />
+      </svg>
     </div>
   );
 }
@@ -32,7 +36,7 @@ function AddSession({ onAdd }) {
   const [s, setS] = useState('');
   const [e, setE] = useState('');
   return (
-    <div className="row" style={{ marginTop: 12 }}>
+    <div className="row mt12">
       <span className="mute">Add a past session</span>
       <input type="datetime-local" value={s} onChange={x => setS(x.target.value)} aria-label="Session start" />
       <input type="datetime-local" value={e} onChange={x => setE(x.target.value)} aria-label="Session end" />
@@ -57,14 +61,22 @@ function EditSession({ x, onSave, onCancel }) {
 function TaskCard({ t, open, edit, A }) {
   const run = running(t);
   const gi = goalInfo(t);
+  const [date, setDate] = useState('');
+  const [page, setPage] = useState(0);
+  const filtered = useMemo(
+    () => [...t.s].sort((a, b) => b.s - a.s).filter(x => !date || dk(x.s) === date),
+    [t.s, date]
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
   const rows = [];
   if (open) {
     let last = '';
-    [...t.s].sort((a, b) => b.s - a.s).slice(0, 40).forEach(x => {
+    filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE).forEach(x => {
       const k = dk(x.s);
       if (k !== last) {
         last = k;
-        const tot = t.s.filter(y => dk(y.s) === k).reduce((a, y) => a + dur(y), 0);
+        const tot = filtered.filter(y => dk(y.s) === k).reduce((a, y) => a + dur(y), 0);
         rows.push(
           <div className="day" key={'d' + k}>
             {new Date(x.s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}{' '}
@@ -98,14 +110,32 @@ function TaskCard({ t, open, edit, A }) {
       <div className="mute">
         {gi ? 'Goal ' + t.gv + ' ' + (t.gu || 'min/day') : 'No goal set'} · clock shows today
       </div>
-      <div className="row" style={{ marginTop: 10 }}>
+      <div className="row mt10">
         <button className={run ? 'run' : 'p'} onClick={() => A.toggle(t.id)}>{run ? 'Stop' : 'Start'}</button>
         <button onClick={() => A.open(t.id)}>{open ? 'Close' : 'Edit times (' + t.s.length + ')'}</button>
       </div>
       {open && (
         <>
           <AddSession onAdd={(s, n, reset) => A.addses(t.id, s, n, reset)} />
+          <div className="row mt10">
+            <label className="mute">Filter by date</label>
+            <input
+              type="date"
+              value={date}
+              onChange={e => { setDate(e.target.value); setPage(0); }}
+              aria-label="Filter sessions by date"
+            />
+            {date && <button className="g" onClick={() => { setDate(''); setPage(0); }}>Clear</button>}
+            <span className="sp mute">{filtered.length} session{filtered.length === 1 ? '' : 's'}</span>
+          </div>
           {rows}
+          {filtered.length > PAGE_SIZE && (
+            <div className="row mt10">
+              <button disabled={current === 0} onClick={() => setPage(current - 1)} aria-label="Previous page">‹ Previous</button>
+              <span className="mute">Page {current + 1} of {pages}</span>
+              <button disabled={current >= pages - 1} onClick={() => setPage(current + 1)} aria-label="Next page">Next ›</button>
+            </div>
+          )}
         </>
       )}
     </article>
@@ -118,7 +148,7 @@ function LineSvg({ bs, tot, max }) {
   const py = v => H - 28 - (v / max) * (H - 56);
   const pts = bs.map((b, i) => px(i) + ',' + py(tot[b.k])).join(' ');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Line chart of time spent" style={{ display: 'block', marginTop: 8 }}>
+    <svg className="chart-svg" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Line chart of time spent">
       <line x1="10" x2={W - 10} y1={H - 28} y2={H - 28} stroke="var(--line)" />
       <polyline points={pts} fill="none" stroke="var(--acc)" strokeWidth="2.5" strokeLinejoin="round" />
       {bs.map((b, i) => (
@@ -171,7 +201,11 @@ function Metrics({ ts, range, chart, A }) {
             {bs.map(b => (
               <div className="col" key={b.k}>
                 <em>{tot[b.k] ? hm(tot[b.k]) : ''}</em>
-                <b style={{ height: (tot[b.k] / max) * 100 * 0.78 + '%' }} />
+                <div className="col-bar">
+                  <svg viewBox="0 0 10 100" preserveAspectRatio="none" role="img" aria-label={`${b.l} ${hm(tot[b.k])}`}>
+                    <rect x="0" y={100 - (tot[b.k] / max) * 100 * 0.78} width="10" height={(tot[b.k] / max) * 100 * 0.78} rx="2" />
+                  </svg>
+                </div>
                 <span>{b.l}</span>
               </div>
             ))}
@@ -181,9 +215,13 @@ function Metrics({ ts, range, chart, A }) {
       <div className="card">
         <h3>By task · {unit}</h3>
         {per.map(p => (
-          <div style={{ marginTop: 10 }} key={p.t.id}>
+          <div className="mt10" key={p.t.id}>
             <div className="row"><span>{p.t.name}</span><span className="sp mute">{hm(p.m)}</span></div>
-            <div className="hb" style={{ width: (p.m / pmax) * 100 + '%' }} />
+            <div className="hb">
+              <svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label={`${p.t.name} ${hm(p.m)}`}>
+                <rect x="0" y="0" width={(p.m / pmax) * 100} height="10" rx="5" />
+              </svg>
+            </div>
           </div>
         ))}
       </div>
@@ -192,7 +230,7 @@ function Metrics({ ts, range, chart, A }) {
         {ts.map(t => {
           const s = streak(t), gs = goalStat(t);
           return (
-            <div style={{ marginTop: 10 }} key={t.id}>
+            <div className="mt10" key={t.id}>
               <strong>{t.name}</strong>
               <div className="stats">
                 <div><strong>{s.n}</strong><span className="mute">day streak</span></div>

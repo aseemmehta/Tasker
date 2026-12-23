@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { clean, now, running, seed, uid } from './lib/data.js';
-import { FS, FT, GD, LS, NeedAuth, Store, backend, backendName } from './lib/storage.js';
+import { GD, LS, NeedAuth, Store, backend, backendName } from './lib/storage.js';
 import { Dashboard } from './components/Dashboard.jsx';
 import { Settings } from './components/Settings.jsx';
-import { Banner, Dialog, Lock, StatusPill, Welcome } from './components/Misc.jsx';
+import { Dialog, StatusPill } from './components/Misc.jsx';
+import { Login } from './components/Login.jsx';
+import { ConsentBanner } from './components/Consent.jsx';
 
 /* Actions that never need the data file, so they skip the "sign in again first" step. */
-const NOGATE = new Set(['reconnect', 'unlink', 'gdconnect', 'theme', 'tab', 'chart', 'range', 'open', 'editses', 'canceledit', 'export', 'dlgno']);
+const NOGATE = new Set(['reconnect', 'signin', 'unlink', 'theme', 'tab', 'chart', 'range', 'open', 'editses', 'canceledit', 'export', 'dlgno']);
 const BAD_TIMES = 'Enter a start and an end time, with the end after the start.';
+
+/* Theme is shared with the other apps on aseemmehta.github.io via localStorage. */
+const THEME_KEY = 'theme';
+const systemTheme = () => window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+const applyTheme = (t) => { document.documentElement.dataset.theme = t; };
 
 export default function App() {
   const [D, setD] = useState(() => clean(Store.load()) || seed());
@@ -19,25 +26,36 @@ export default function App() {
   const [edit, setEdit] = useState(null);
   const [dlg, setDlg] = useState(null);
   const [boot, setBoot] = useState(true);
+  const [signedIn, setSignedIn] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const [err, setErr] = useState('');
   const [savedAt, setSavedAt] = useState(0);
   const [need, setNeedState] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [, rerender] = useReducer(x => x + 1, 0);
   const needRef = useRef(false);
   const bootRef = useRef(true);
   const setNeed = v => { needRef.current = v; setNeedState(v); };
 
-  /* Replace the data (from a file, Drive or a merge). */
+  /* Follow theme changes made in another tab/site on this origin. */
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== THEME_KEY) return;
+      applyTheme(e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : systemTheme());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  /* Replace the data (from Drive or a merge). */
   const apply = useCallback(next => { Dref.current = next; setD(next); }, []);
 
-  /* Write the current data to the active backend (or the browser cache). */
+  /* Write the current data to Drive. */
   const persist = useCallback(() => {
-    const b = backend();
-    const ok = b ? true : Store.save(Dref.current);
-    setErr(ok ? '' : 'Not saved: storage unavailable');
-    if (ok) setSavedAt(now());
-    if (b && !needRef.current) {
-      b.write(() => Dref.current, apply)
+    Store.save(Dref.current);
+    setSavedAt(now());
+    if (!needRef.current) {
+      GD.write(() => Dref.current, apply)
         .then(() => { setErr(''); setSavedAt(now()); })
         .catch(e => {
           if (e instanceof NeedAuth) { needRef.current = true; setNeedState(true); }
@@ -113,78 +131,45 @@ export default function App() {
     dlgalt: () => { const f = dlg.altFn; setDlg(null); f(); },
 
     theme: () => {
-      const r = document.documentElement;
-      const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
-      r.dataset.theme = dark ? 'light' : 'dark';
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      LS.set(THEME_KEY, next);
     },
     export: () => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(Dref.current, null, 1)], { type: 'application/json' }));
       const t = new Date(), p = n => String(n).padStart(2, '0');
-      a.download = 'session-ledger-' + t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()) + '.json';
+      a.download = 'tasker-' + t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()) + '.json';
       a.click();
     },
 
     /* ---- storage ---- */
-    async mkfile() {
-      try {
-        FS.h = await window.showSaveFilePicker({ suggestedName: 'session-ledger-data.json', ...FT });
-        await FS.put(FS.h).catch(() => {});
-        GD.on = false; LS.set('sl-mode', null);
-        setNeed(false);
-        persist(); rerender();
-      } catch (e) { setErr(e.name === 'AbortError' ? '' : 'File access is not available in this view'); rerender(); }
-    },
-    async openfile() {
-      try {
-        const [h] = await window.showOpenFilePicker(FT);
-        FS.h = h;
-        await FS.put(h).catch(() => {});
-        GD.on = false; LS.set('sl-mode', null);
-        setNeed(false);
-        const c = await FS.load();
-        if (!c) { FS.h = null; FS.forget(); setErr('Not a Session Ledger data file'); rerender(); return; }
-        setErr('');
-        apply(c); persist(); rerender();
-      } catch (e) { setErr(e.name === 'AbortError' ? '' : 'Could not use that file'); rerender(); }
-    },
-    async reconnect() {
-      if (GD.on) {
-        try {
-          await GD.auth(true);
-          setNeed(false); setErr('');
-          if (GD.ready) await GD.write(() => Dref.current, apply);
-          else { const c = await GD.load(Dref.current); if (c) apply(c); GD.ready = true; }
-        } catch (e) { setErr(e.message); }
-        rerender();
-        return;
-      }
-      try {
-        if ((await FS.h.requestPermission({ mode: 'readwrite' })) === 'granted') {
-          setNeed(false); setErr('');
-          const c = await FS.load();
-          if (c) apply(c);
-          rerender();
-        }
-      } catch (e) { setErr('Could not read data file'); rerender(); }
-    },
-    async gdconnect() {
-      if (!GD.cid) { setTab('set'); setErr('Add your Google client ID first'); return; }
-      GD.on = true; LS.set('sl-mode', 'drive'); GD.fid = null; LS.set('sl-fid', null);
+    async signin() {
+      setSigningIn(true); setErr('');
       try {
         await GD.auth(true);
         const c = await GD.load(Dref.current);
         if (c) apply(c);
-        GD.ready = true; setErr(''); setNeed(false);
-      } catch (e) { GD.on = false; LS.set('sl-mode', null); setErr(e.message); }
+        GD.ready = true;
+        setNeed(false); setSignedIn(true); setErr('');
+        Store.save(Dref.current);
+        setSavedAt(now());
+      } catch (e) { setErr(e.message || 'Could not sign in'); }
+      setSigningIn(false); rerender();
+    },
+    async reconnect() {
+      try {
+        await GD.auth(true);
+        setNeed(false); setErr('');
+        if (GD.ready) await GD.write(() => Dref.current, apply);
+        else { const c = await GD.load(Dref.current); if (c) apply(c); GD.ready = true; }
+      } catch (e) { setErr(e.message); }
       rerender();
     },
     unlink: () => {
-      if (GD.on && GD.tok && window.google && window.google.accounts) { try { window.google.accounts.oauth2.revoke(GD.tok); } catch (e) { /* ignore */ } }
-      GD.tok = ''; GD.on = false; GD.ready = false; LS.set('sl-mode', null);
-      FS.h = null; FS.forget();
-      Store.save(Dref.current);
-      setNeed(false); rerender();
+      if (GD.tok && window.google && window.google.accounts) { try { window.google.accounts.oauth2.revoke(GD.tok); } catch (e) { /* ignore */ } }
+      GD.tok = ''; GD.ready = false; GD.fid = null; LS.set('sl-fid', null);
+      setNeed(false); setSignedIn(false); rerender();
     },
   };
 
@@ -217,7 +202,7 @@ export default function App() {
     import: input => {
       const f = input.files[0];
       if (!f) return;
-      if (f.size > 5e6) { setErr('That file is too large to be a Session Ledger export.'); input.value = ''; return; }
+      if (f.size > 5e6) { setErr('That file is too large to be a Tasker export.'); input.value = ''; return; }
       const r = new FileReader();
       r.onload = () => {
         input.value = '';
@@ -230,7 +215,7 @@ export default function App() {
             yes: 'Replace everything',
             fn: d => { Object.keys(d).forEach(k => delete d[k]); Object.assign(d, c); },
           });
-        } catch (x) { setErr('That file is not a valid Session Ledger export.'); }
+        } catch (x) { setErr('That file is not a valid Tasker export.'); }
       };
       r.readAsText(f);
     },
@@ -239,7 +224,7 @@ export default function App() {
   /* Pick up changes made through another browser. */
   const pull = async () => {
     const b = backend();
-    if (!b || needRef.current || bootRef.current || b.busy) return;
+    if (!b || needRef.current || bootRef.current || !GD.ready || b.busy) return;
     const a = document.activeElement;
     if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
     try {
@@ -258,60 +243,87 @@ export default function App() {
     return () => { clearInterval(i); removeEventListener('focus', go); document.removeEventListener('visibilitychange', go); };
   }, []);
 
-  /* First load: reconnect to the data file chosen last time. */
-  const booted = useRef(false);
+  /* First load: only the browser cache is available until the user signs in. */
   useEffect(() => {
-    if (booted.current) return;
-    booted.current = true;
-    (async () => {
-      try {
-        if (GD.on) { setNeed(true); GD.lib().catch(() => {}); }
-        else if (FS.ok) {
-          const h = await FS.get();
-          if (h) {
-            FS.h = h;
-            if ((await h.queryPermission({ mode: 'readwrite' })) === 'granted') { const c = await FS.load(); if (c) apply(c); }
-            else setNeed(true);
-          }
-        }
-      } catch (e) { /* fall back to the browser cache */ }
-      bootRef.current = false;
-      setBoot(false);
-    })();
-  }, [apply]);
+    setBoot(false);
+  }, []);
 
   /* ---- render ---- */
-  const b = backend();
-  const name = b ? backendName() : '';
+  const name = backendName();
   let content;
   if (boot) content = <div className="empty">Loading</div>;
-  else if (b && need && !GD.ready) content = <Lock name={name} drive={GD.on} A={act} />;
+  else if (!signedIn)
+    content = (
+      <Login
+        name="Tasker"
+        onSignIn={() => act.signin()}
+        err={err}
+        signingIn={signingIn}
+        themeButton={() => act.theme()}
+      />
+    );
+  else if (need && !GD.ready) content = null;
   else if (tab === 'dash')
     content = D.tasks.length ? (
-      <>
-        {!b && <Banner fsOk={FS.ok} A={act} />}
-        <Dashboard D={D} range={range} chart={chart} openMap={openMap} edit={edit} A={act} />
-      </>
+      <Dashboard D={D} range={range} chart={chart} openMap={openMap} edit={edit} A={act} />
     ) : (
-      <Welcome storageName={name} fsOk={FS.ok} A={act} />
+      <div className="card">
+        <h3>Welcome to Tasker</h3>
+        <p className="mute">Add your first task in Settings, then start tracking time. Your data is saved to Google Drive.</p>
+        <button className="p" onClick={() => act.tab()}>Open Settings</button>
+      </div>
     );
-  else content = <Settings D={D} cid={GD.cid} driveOn={GD.on} backendName={name} fsOk={FS.ok} C={C} A={act} />;
+  else content = <Settings D={D} cid={GD.cid} driveOn={GD.on} backendName={name} fsOk={false} C={C} A={act} />;
 
   return (
-    <main>
-      <header>
-        <h1>Session Ledger</h1>
-        <StatusPill need={need} err={err} savedAt={savedAt} where={b ? name : 'browser cache only'} drive={GD.on} onReconnect={() => act.reconnect()} />
-        {tab === 'dash' && (
-          <select value={D.cur || ''} onChange={e => C.cur(e.target.value)} aria-label="Dashboard">
-            {D.dashes.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-        )}
-        <button onClick={() => act.tab()}>{tab === 'dash' ? 'Settings' : 'Back to dashboard'}</button>
-        <button className="g" onClick={() => act.theme()} aria-label="Toggle theme">◐</button>
-      </header>
+    <main className={!signedIn && !boot ? 'login-main' : ''}>
+      {signedIn && !boot && (
+        <header className={`topbar${menuOpen ? ' menu-open' : ''}`}>
+          <div className="brand-row">
+            <button type="button" className="brand-btn" onClick={() => { setTab('dash'); setMenuOpen(false); }} aria-label="Go to dashboard">
+              <span className="brand-mark" aria-hidden="true">T</span>
+              <span className="brand-name">Tasker</span>
+            </button>
+            <button
+              type="button"
+              className="menu-btn"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="topbar-menu"
+              onClick={() => setMenuOpen(v => !v)}
+            >
+              <span aria-hidden="true">{menuOpen ? '✕' : '☰'}</span>
+            </button>
+          </div>
+          <div className="topbar-menu" id="topbar-menu">
+            <div className="topbar-center">
+              <StatusPill need={need} err={err} savedAt={savedAt} where={name} drive onReconnect={() => act.reconnect()} />
+              {tab === 'dash' && (
+                <select value={D.cur || ''} onChange={e => C.cur(e.target.value)} aria-label="Dashboard">
+                  {D.dashes.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              )}
+            </div>
+            <div className="topbar-actions">
+              <button onClick={() => { act.tab(); setMenuOpen(false); }}>{tab === 'dash' ? 'Settings' : 'Back to dashboard'}</button>
+              <button className="icon-btn" onClick={() => { act.theme(); setMenuOpen(false); }} aria-label="Toggle theme">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
       <div>{content}</div>
+      {signedIn && !boot && (
+        <footer>
+          <a href="./privacy.html">Privacy policy</a> · <a href="./terms.html">Terms of service</a>
+        </footer>
+      )}
       <Dialog dlg={dlg} A={act} />
+      <ConsentBanner />
     </main>
   );
 }

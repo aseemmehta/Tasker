@@ -1,4 +1,6 @@
-/* Storage backends: browser cache (default), a local JSON file (Chrome/Edge), or Google Drive. */
+/* Google Drive is the only storage backend. The browser cache is a temporary
+   mirror so the app can render before Drive loads; JSON export/import is a
+   one-off backup, not a storage option. */
 import { CLIENT_ID } from '../config.js';
 import { clean, merge, uid, now } from './data.js';
 
@@ -11,73 +13,11 @@ const LS = {
 };
 export { LS };
 
-/* Browser cache. Same key as the old single-file version, so existing data carries over. */
+/* Temporary local mirror, not a storage choice shown to the user. */
 export const Store = {
   key: 'session-ledger.v1',
   load() { try { return JSON.parse(localStorage.getItem(this.key)); } catch (e) { return null; } },
   save(d) { try { localStorage.setItem(this.key, JSON.stringify(d)); return true; } catch (e) { return false; } },
-};
-
-/* Optional file backend: a data file inside your synced Drive folder (desktop Chrome/Edge). */
-export const FT = { types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] };
-
-export const FS = {
-  ok: typeof window !== 'undefined' && 'showSaveFilePicker' in window,
-  h: null, q: null, seen: 0, busy: 0,
-  db() {
-    return new Promise((r, j) => {
-      const q = indexedDB.open('sl', 1);
-      q.onupgradeneeded = () => q.result.createObjectStore('k');
-      q.onsuccess = () => r(q.result);
-      q.onerror = j;
-    });
-  },
-  async put(h) { (await this.db()).transaction('k', 'readwrite').objectStore('k').put(h, 'h'); },
-  async get() {
-    const db = await this.db();
-    return new Promise(r => {
-      const q = db.transaction('k').objectStore('k').get('h');
-      q.onsuccess = () => r(q.result);
-      q.onerror = () => r(null);
-    });
-  },
-  async forget() {
-    try { (await this.db()).transaction('k', 'readwrite').objectStore('k').delete('h'); } catch (e) { /* ignore */ }
-  },
-  /** Reads the linked file. Returns cleaned data, or null if it is not a Session Ledger file. */
-  async load() {
-    const f = await this.h.getFile();
-    const c = clean(JSON.parse(await f.text()));
-    if (!c) return null;
-    this.seen = f.lastModified;
-    return c;
-  },
-  /** getD returns the latest data when the write actually runs; apply(next) adopts merged data. */
-  write(getD, apply) {
-    this.q = (this.q || Promise.resolve()).catch(() => {}).then(async () => {
-      this.busy = 1;
-      try {
-        const f = await this.h.getFile();
-        if (this.seen && f.lastModified !== this.seen) {
-          try { apply(merge(getD(), JSON.parse(await f.text()))); } catch (e) { /* keep ours */ }
-        }
-        const w = await this.h.createWritable();
-        await w.write(JSON.stringify(getD(), null, 1));
-        await w.close();
-        this.seen = (await this.h.getFile()).lastModified;
-      } finally { this.busy = 0; }
-    });
-    return this.q;
-  },
-  /** Returns newer data from the file, or null if nothing changed. */
-  async pull() {
-    const f = await this.h.getFile();
-    if (f.lastModified === this.seen) return null;
-    const c = clean(JSON.parse(await f.text()));
-    if (!c) return null;
-    this.seen = f.lastModified;
-    return c;
-  },
 };
 
 /* Google Drive backend: works in any modern browser. Needs an OAuth client ID and a page served over https. */
@@ -87,7 +27,7 @@ const FILE_NAME = 'session-ledger-data.json';
 
 export const GD = {
   cid: LS.get('sl-cid') || CLIENT_ID,
-  on: LS.get('sl-mode') === 'drive',
+  on: true,
   fid: LS.get('sl-fid'),
   tok: '', exp: 0, seen: '', busy: 0, q: null, ready: false,
 
@@ -190,5 +130,5 @@ export const GD = {
   },
 };
 
-export const backend = () => (GD.on ? GD : FS.h ? FS : null);
-export const backendName = () => (GD.on ? 'Google Drive' : FS.h.name);
+export const backend = () => (GD.on ? GD : null);
+export const backendName = () => (GD.on ? 'Google Drive' : '');
