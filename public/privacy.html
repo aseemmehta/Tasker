@@ -13,31 +13,27 @@
     </nav>
 
     <h1>Privacy policy</h1>
-    <p class="muted">Tasker · Last updated 28 November 2026</p>
-    <p>Tasker is a small time tracker for repeatable tasks. It is run by me. You can reach me at <a href="mailto:aseem.max@gmail.com">aseem.max@gmail.com</a>. The app is a static website: it has no server of its own and no user accounts.</p>
+    <p class="muted">Tasker · Last updated 24 December 2026</p>
+    <p>Tasker is a small time tracker for repeatable tasks. It is run by me. You can reach me at <a href="mailto:aseem.max@gmail.com">aseem.max@gmail.com</a>. The app is a static website with no server of its own. You sign in with your Google account, and the app stores your data in your own Google Drive. I do not run any server or database that holds your data.</p>
 
     <h2>The short version</h2>
     <ul>
-      <li>Your tasks, sessions and goals stay with you: in your browser, in a file on your computer, or in your own Google Drive. I cannot see them.</li>
+      <li>You need a Google account to use the app. Your tasks, sessions and goals are stored in one file in your own Google Drive. I cannot see them.</li>
       <li>Google Analytics runs only if you click “Allow”, and only counts page views. It is not linked to your Google sign-in or to your tasks.</li>
       <li>I do not sell data, show ads, or use your data for advertising.</li>
     </ul>
 
     <h2>Data you create in the app</h2>
-    <p>Task names, descriptions, goals and recorded sessions are stored where you choose:</p>
-    <ul>
-      <li><strong>Browser cache</strong> (the default): in your browser’s local storage on your device.</li>
-      <li><strong>A local JSON file</strong> (Chrome and Edge): a file you pick on your computer.</li>
-      <li><strong>Google Drive</strong>: a JSON data file in your own Drive.</li>
-    </ul>
+    <p>Task names, descriptions, goals and recorded sessions are stored in one JSON file in your own Google Drive. You must sign in with Google to use the app.</p>
+    <p>The app also keeps a temporary copy of this data in your browser’s local storage on your device. This copy is not removed when you sign out. You can remove it by clearing the site data in your browser.</p>
     <p>This data is never sent to me or to any server I run. You can export it as a JSON file at any time in Settings.</p>
 
     <h2>Google Drive access</h2>
-    <p>If you connect Google Drive, the app asks for one permission: <code>https://www.googleapis.com/auth/drive.file</code>. It lets the app create and read only the data file it created or that you opened with it. The app cannot see your other files.</p>
+    <p>When you sign in, the app asks for one permission: <code>https://www.googleapis.com/auth/drive.file</code>. It lets the app create and read only the data file it created or that you opened with it. The app cannot see your other files.</p>
     <ul>
       <li>The access token Google gives your browser is kept in memory only and is sent only to Google’s APIs. It is not stored on any server.</li>
-      <li>The app remembers in your browser that Drive is connected, the ID of its data file, and, if you entered one, the OAuth client ID.</li>
-      <li>To disconnect, use <strong>Unlink</strong> in Settings, which also revokes the token. You can also remove the app at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Your data file stays in your Drive until you delete it.</li>
+      <li>The app remembers in your browser the ID of its data file and, if you entered one, the OAuth client ID.</li>
+      <li>To sign out, use <strong>Sign out</strong> in Settings, which also revokes the token. You can also remove the app at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Your data file stays in your Drive until you delete it.</li>
     </ul>
     <p>Tasker’s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
@@ -54,14 +50,14 @@
     <ul>
       <li><strong>Hosting (GitHub Pages):</strong> when you load the site, GitHub receives standard web-request data such as your IP address and browser details.</li>
       <li><strong>Fonts:</strong> the app’s font is bundled with the site (self-hosted), so loading the app does not contact a font service.</li>
-      <li><strong>Google (only if you use Drive):</strong> sign-in and file access go directly between your browser and Google’s services.</li>
+      <li><strong>Google:</strong> the Google sign-in script is loaded only when you click Sign in. Sign-in and file access then go directly between your browser and Google’s services.</li>
     </ul>
 
     <h2>Cookies and local storage</h2>
-    <p>The app stores your data and settings (such as your Drive connection, selected dashboard and analytics choice) in your browser’s local storage or IndexedDB. Google Analytics sets cookies only if you allow analytics. The app does not use advertising cookies.</p>
+    <p>The app uses your browser’s local storage for: the temporary copy of your data, the ID of your Drive data file, your theme choice (shared with my other apps on the same website), your analytics choice, and the OAuth client ID if you entered one. Google Analytics sets cookies only if you allow analytics. The app does not use advertising cookies.</p>
 
     <h2>Your choices and rights</h2>
-    <p>You can view, export or delete your data in the app at any time. You can refuse or withdraw analytics consent in <strong>Settings &gt; Privacy</strong>. You can disconnect Google Drive in Settings and remove the app’s access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Because I do not have your data on a server, requests to access or delete it are things you can do yourself in the app; for anything else, email <a href="mailto:aseem.max@gmail.com">aseem.max@gmail.com</a>.</p>
+    <p>You can view, export or delete your data in the app at any time. You can refuse or withdraw analytics consent in <strong>Settings &gt; Privacy</strong>. You can sign out in Settings and remove the app’s access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Because I do not have your data on a server, requests to access or delete it are things you can do yourself in the app; for anything else, email <a href="mailto:aseem.max@gmail.com">aseem.max@gmail.com</a>.</p>
 
     <h2>Children</h2>
     <p>The app is not directed at children under 13 and I do not knowingly collect personal information from them.</p>

@@ -1,6 +1,6 @@
 # Tasker (public repo): Tasks
 
-Last updated: 28 Nov 2026 (legal pages added)
+Last updated: 24 Dec 2026
 Related: `apps-backend` (private, Cloudflare Worker + D1), `apps-local` (private, laptop export)
 
 ## Done
@@ -10,6 +10,9 @@ Related: `apps-backend` (private, Cloudflare Worker + D1), `apps-local` (private
 - [x] Docker (dev and prod) with configurable host ports
 - [x] Google client ID passed at build time from GitHub secret
 - [x] Google sign-in fixed
+- [x] Login page: Google account required, Drive is the only storage
+- [x] Theme shared with the other apps on `aseemmehta.github.io` (`theme` key, `theme-init.js`)
+- [x] Hardening: self-hosted fonts, strict CSP, nginx headers, pinned Docker digests and Action SHAs, lockfile
 
 ## Phase 1: GA4 with consent (done 28 Nov 2026)
 - [x] Create GA4 property and get measurement ID
@@ -23,7 +26,8 @@ Related: `apps-backend` (private, Cloudflare Worker + D1), `apps-local` (private
 - [ ] Optional, maybe later: treat Do Not Track / Global Privacy Control as an automatic decline
 
 ## Google OAuth: publish consent screen
-- [ ] Replace `[YOUR NAME]` / `[CONTACT EMAIL]` in `public/privacy.html` and `public/terms.html`
+- [x] Replace `[YOUR NAME]` / `[CONTACT EMAIL]` in `public/privacy.html` and `public/terms.html`
+- [x] Privacy policy, terms and README updated for required Google sign-in (24 Dec 2026)
 - [ ] Deploy, then check `<site>/privacy.html` and `<site>/terms.html` open (no login)
 - [ ] Google Auth Platform > Branding: app name, support email, developer contact, privacy and terms links
 - [ ] Data Access: confirm only non-sensitive scopes (`drive.file`)
@@ -31,9 +35,10 @@ Related: `apps-backend` (private, Cloudflare Worker + D1), `apps-local` (private
 - [ ] Authorized JS origins: `http://localhost:5273`, `http://localhost:8180`, `https://<user>.github.io`
 
 ## Phase 2 (frontend side only)
-- [ ] Add API URL as public build variable
-- [ ] Add API domain to CSP
-- [ ] Copy `API.md` from `apps-backend` into `docs/API.md`
+- [x] Add API URL as public build variable (`VITE_API_URL`; GitHub Actions variable `API_URL`; compose build arg)
+- [x] Add API origin to CSP, from one source (`scripts/csp.mjs`) used by the meta tag and the nginx header
+- [x] Copy `API.md` from `apps-backend` into `docs/API.md`
+- [ ] Create the GitHub Actions variable `API_URL` once the Worker is deployed
 
 ## Phase 3: Opt-in sharing + leaderboard tab
 - [ ] Opt-in toggle (off by default) with clear list of shared fields
@@ -49,7 +54,7 @@ Related: `apps-backend` (private, Cloudflare Worker + D1), `apps-local` (private
 ## Docker
 - [x] Compose host ports read `DEV_PORT` / `PROD_PORT` from `.env` (defaults 5273 / 8180); `.env` git-ignored, `.env.example` added
 - [x] Prod image gets public build values (`VITE_GOOGLE_CLIENT_ID`, `VITE_GA_MEASUREMENT_ID`) as compose build args; `.env` kept out of the image
-- [ ] Existing Docker setup still works after each phase (Phase 1: verified)
+- [ ] Existing Docker setup still works after each phase (Phase 1: verified). Phase 2: rebuild the prod image and check `curl -sI http://localhost:8180` shows the CSP header
 
 ## Decisions
 - GA ID is validated (`G-XXXX`); empty ID = no banner, no GA code
@@ -60,3 +65,6 @@ Related: `apps-backend` (private, Cloudflare Worker + D1), `apps-local` (private
 - No secrets, backend code or exported data in this repo.
 - The `/.well-known/appspecific/com.chrome.devtools.json` CSP message in the prod build Console is Chrome DevTools probing; harmless.
 - Google OAuth origins to keep registered: `http://localhost:5273`, `http://localhost:8180`, `https://<user>.github.io`.
+- Sign out keeps the temporary local copy of the data (`session-ledger.v1`) in the browser. The privacy policy says so. Consider clearing it on sign-out later.
+- The browser storage on `aseemmehta.github.io` is shared by all apps there: `theme` on purpose; `sl-consent-ga`, `sl-fid`, `sl-cid` only if another app uses the same names.
+- Phase 3 needs a Google ID token for the Worker (the app only has a Drive access token today). Decide the approach when Phase 3 starts.

@@ -6,3 +6,14 @@ export const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 // Google Analytics 4 measurement ID (public by design, e.g. G-XXXXXXXXXX). Empty = analytics disabled.
 export const GA_ID = (import.meta.env.VITE_GA_MEASUREMENT_ID || '').trim();
+
+// Base URL of the apps-backend Worker (public), e.g. https://apps-backend.<account>.workers.dev. Empty = no backend features.
+// Only https, or http on localhost for development, is accepted.
+const cleanApiUrl = v => {
+  try {
+    const u = new URL((v || '').trim());
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && u.hostname === 'localhost')) return '';
+    return u.origin;
+  } catch (e) { return ''; }
+};
+export const API_URL = cleanApiUrl(import.meta.env.VITE_API_URL);
